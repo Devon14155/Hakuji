@@ -9,11 +9,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/cline/cli/pkg/cli/config"
 	"github.com/cline/cli/pkg/cli/global"
 	"github.com/cline/cli/pkg/cli/task"
 	"github.com/cline/cli/pkg/cli/updater"
+	"github.com/cline/cli/pkg/memory"
 	"github.com/cline/grpc-go/cline"
 	"github.com/spf13/cobra"
 )
@@ -632,6 +634,22 @@ func CreateAndFollowTask(ctx context.Context, prompt string, opts TaskOptions) e
 		return err
 	}
 
+	// Query memory for relevant information
+	if memories, err := QueryMemory(ctx, prompt); err != nil {
+		// Do not fail the task if memory query fails, just log a warning
+		if opts.Verbose {
+			fmt.Printf("Warning: failed to query memory: %v\n", err)
+		}
+	} else if len(memories) > 0 {
+		// For now, just print the retrieved memories.
+		// In a real implementation, this would be passed to the agent's context.
+		fmt.Println("Retrieved memories:")
+		for _, mem := range memories {
+			fmt.Printf("- [%s] %s\n", mem.Source, mem.Content)
+		}
+		fmt.Println()
+	}
+
 	// Set mode to plan by default if not specified
 	if opts.Mode == "" {
 		opts.Mode = "plan"
@@ -665,11 +683,32 @@ func CreateAndFollowTask(ctx context.Context, prompt string, opts TaskOptions) e
 	// Check for updates in background after task is created
 	updater.CheckAndUpdate(opts.Verbose)
 
-	// If yolo mode is enabled, follow until completion (non-interactive)
-	// Otherwise, follow in interactive mode
+	// Determine the follow mode
+	var followErr error
 	if opts.Yolo {
-		return taskManager.FollowConversationUntilCompletion(ctx)
+		followErr = taskManager.FollowConversationUntilCompletion(ctx)
 	} else {
-		return taskManager.FollowConversation(ctx, taskManager.GetCurrentInstance(), true)
+		followErr = taskManager.FollowConversation(ctx, taskManager.GetCurrentInstance(), true)
 	}
+
+	// Determine the outcome
+	outcome := "SUCCESS"
+	if followErr != nil {
+		outcome = "FAILURE"
+	}
+
+	// Record the episode in memory
+	episode := memory.Episode{
+		Timestamp: time.Now(),
+		Prompt:    prompt,
+		Outcome:   outcome,
+		Learnings: "", // Placeholder for now
+	}
+	if err := memory.RecordEpisode(episode); err != nil {
+		if opts.Verbose {
+			fmt.Printf("Warning: failed to record episode in memory: %v\n", err)
+		}
+	}
+
+	return followErr
 }

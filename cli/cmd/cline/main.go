@@ -15,6 +15,7 @@ import (
 	"github.com/cline/cli/pkg/cli/display"
 	"github.com/cline/cli/pkg/cli/global"
 	"github.com/cline/cli/pkg/common"
+	"github.com/cline/cli/pkg/memory"
 	"github.com/cline/grpc-go/cline"
 	"github.com/spf13/cobra"
 )
@@ -34,6 +35,12 @@ var (
 )
 
 func main() {
+	// Initialize agent memory
+	if err := memory.Initialize(); err != nil {
+		fmt.Fprintf(os.Stderr, "Error initializing agent memory: %v\n", err)
+		os.Exit(1)
+	}
+
 	rootCmd := &cobra.Command{
 		Use:   "cline [prompt]",
 		Short: "Cline CLI - AI-powered coding assistant",
@@ -182,6 +189,7 @@ see the manual page: man cline`,
 	rootCmd.AddCommand(cli.NewVersionCommand())
 	rootCmd.AddCommand(cli.NewAuthCommand())
 	rootCmd.AddCommand(cli.NewLogsCommand())
+	rootCmd.AddCommand(cli.NewMemoryCommand())
 	// rootCmd.AddCommand(cli.NewDoctorCommand()) // Disabled for now
 
 	if err := rootCmd.ExecuteContext(context.Background()); err != nil {
