@@ -9,11 +9,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/cline/cli/pkg/cli/config"
 	"github.com/cline/cli/pkg/cli/global"
 	"github.com/cline/cli/pkg/cli/task"
 	"github.com/cline/cli/pkg/cli/updater"
+	"github.com/cline/cli/pkg/memory"
 	"github.com/cline/grpc-go/cline"
 	"github.com/spf13/cobra"
 )
@@ -665,11 +667,32 @@ func CreateAndFollowTask(ctx context.Context, prompt string, opts TaskOptions) e
 	// Check for updates in background after task is created
 	updater.CheckAndUpdate(opts.Verbose)
 
-	// If yolo mode is enabled, follow until completion (non-interactive)
-	// Otherwise, follow in interactive mode
+	// Determine the follow mode
+	var followErr error
 	if opts.Yolo {
-		return taskManager.FollowConversationUntilCompletion(ctx)
+		followErr = taskManager.FollowConversationUntilCompletion(ctx)
 	} else {
-		return taskManager.FollowConversation(ctx, taskManager.GetCurrentInstance(), true)
+		followErr = taskManager.FollowConversation(ctx, taskManager.GetCurrentInstance(), true)
 	}
+
+	// Determine the outcome
+	outcome := "SUCCESS"
+	if followErr != nil {
+		outcome = "FAILURE"
+	}
+
+	// Record the episode in memory
+	episode := memory.Episode{
+		Timestamp: time.Now(),
+		Prompt:    prompt,
+		Outcome:   outcome,
+		Learnings: "", // Placeholder for now
+	}
+	if err := memory.RecordEpisode(episode); err != nil {
+		if opts.Verbose {
+			fmt.Printf("Warning: failed to record episode in memory: %v\n", err)
+		}
+	}
+
+	return followErr
 }
