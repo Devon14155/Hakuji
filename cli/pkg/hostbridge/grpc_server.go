@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 
+	"github.com/cline/grpc-go/cline"
 	"github.com/cline/grpc-go/host"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
@@ -62,12 +63,16 @@ func (s *GrpcServer) Start(ctx context.Context) error {
 	envService := NewEnvService(s.verbose)
 	host.RegisterEnvServiceServer(s.server, envService)
 
+	memoryService := NewMemoryService(s.verbose)
+	cline.RegisterMemoryServiceServer(s.server, memoryService)
+
 	if s.verbose {
 		log.Printf("Registered HealthService")
 		log.Printf("Registered WorkspaceService")
 		log.Printf("Registered WindowService")
 		log.Printf("Registered DiffService")
 		log.Printf("Registered EnvService")
+		log.Printf("Registered MemoryService")
 	}
 
 	// Start server in goroutine

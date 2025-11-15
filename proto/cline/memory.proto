@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package cline;
+
+option go_package = "github.com/cline/grpc-go/cline";
+
+// The MemoryService provides an interface for querying the agent's memory.
+service MemoryService {
+  // Query retrieves memories relevant to a given prompt.
+  rpc Query(QueryRequest) returns (QueryResponse);
+}
+
+// A single memory item, representing a piece of knowledge.
+message MemoryItem {
+  // The source of the memory (e.g., "Repository", "Semantic").
+  string source = 1;
+  // The content of the memory.
+  string content = 2;
+}
+
+// The request for a memory query.
+message QueryRequest {
+  // The user's prompt to find relevant memories for.
+  string prompt = 1;
+}
+
+// The response from a memory query.
+message QueryResponse {
+  // A list of relevant memory items.
+  repeated MemoryItem memories = 1;
+}
